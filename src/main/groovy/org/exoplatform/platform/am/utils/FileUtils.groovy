@@ -42,6 +42,11 @@ class FileUtils {
    */
   private static final String AUTH_TYPE_BASIC = "basic"
   private static final String AUTH_TYPE_BEARER = "bearer"
+
+  /**
+   * True once the warning about credentials sent over http has been shown
+   */
+  private static boolean cleartextWarningShown = false
   
   /**
    * Get authentication type from system properties
@@ -72,10 +77,55 @@ class FileUtils {
   }
   
   /**
+   * Tells if the credentials set with the {@code addonsmgr.auth.*} properties may be sent to {@code target}.
+   * They are meant for the host of the catalog the add-ons manager was pointed at, and for it only: a
+   * {@code downloadUrl} in a catalog entry, or the {@code Location} of a redirect, names other hosts, whose operators
+   * must not receive them. So they go to {@code target} when it has the host and the port of {@code catalogUrl}
+   * (the default port of {@code http} and the one of {@code https} count as the same), and when the connection is not
+   * weaker than the catalog's: an {@code https} catalog never has them sent over {@code http}.
+   * @param catalogUrl The URL of the catalog the credentials are for
+   * @param target The URL about to be requested
+   * @return true if the credentials may be sent with the request to {@code target}
+   */
+  static boolean mayApplyCredentials(URL catalogUrl, URL target) {
+    if (catalogUrl == null || target == null) {
+      return false
+    }
+    String catalogProtocol = catalogUrl.protocol?.toLowerCase()
+    String targetProtocol = target.protocol?.toLowerCase()
+    if (!(catalogProtocol in ["http", "https"]) || !(targetProtocol in ["http", "https"])) {
+      return false
+    }
+    if (!catalogUrl.host || !target.host || !catalogUrl.host.equalsIgnoreCase(target.host)) {
+      return false
+    }
+    boolean samePort = (isDefaultPort(catalogUrl) && isDefaultPort(target)) || catalogUrl.port == target.port
+    // Never over http when the catalog is served over https
+    return samePort && (targetProtocol == "https" || catalogProtocol == "http")
+  }
+
+  private static boolean isDefaultPort(URL url) {
+    return url.port == -1 || url.port == url.defaultPort
+  }
+
+  /**
+   * Warns, once, that the credentials set with the {@code addonsmgr.auth.*} properties go unencrypted: the catalog they
+   * are for is served over {@code http}.
+   * @param catalogUrl The URL of the catalog the credentials are for
+   */
+  private static void warnIfCredentialsGoOverHttp(URL catalogUrl) {
+    if (!cleartextWarningShown && getAuthType() && "http".equalsIgnoreCase(catalogUrl?.protocol)) {
+      cleartextWarningShown = true
+      LOG.warn("The catalog is served over http: the credentials set with -D${AUTH_PREFIX}* are sent unencrypted. Serve the catalog over https.")
+    }
+  }
+
+  /**
    * Apply authentication to URL connection if configured
    * @param conn The URL connection to apply authentication to
+   * @param catalogUrl The URL of the catalog the credentials are for: they are not applied to another host
    */
-  private static void applyAuthentication(URLConnection conn) {
+  private static void applyAuthentication(URLConnection conn, URL catalogUrl) {
     if (!(conn instanceof HttpURLConnection)) {
       return
     }
@@ -83,6 +133,11 @@ class FileUtils {
     String authType = getAuthType()
     if (!authType) {
       // No authentication configured
+      return
+    }
+    
+    if (!mayApplyCredentials(catalogUrl, conn.getURL())) {
+      LOG.warn("Authentication configured with -D${AUTH_PREFIX}* is not sent to ${conn.getURL().host}: it is only sent to the host of the catalog ${catalogUrl?.host}, and never over http when the catalog is served over https")
       return
     }
     
@@ -136,18 +191,24 @@ class FileUtils {
    * @param message the logging message to display
    * @param url The URL from which to download
    * @param destFile The file to populate
+   * @param catalogUrl The URL of the catalog the credentials set with {@code addonsmgr.auth.*} are for, see
+   * {@link #mayApplyCredentials}. The URL to download from when null, as for a catalog.
    * @throws AddonsManagerException If there is an error while transferring the file
    */
-  static downloadFile(String message, String url, File destFile) throws AddonsManagerException {
+  static downloadFile(String message, String url, File destFile, URL catalogUrl = null) throws AddonsManagerException {
     String originalUrl = url
+    URL credentialsCatalogUrl = catalogUrl ?: new URL(url)
+    warnIfCredentialsGoOverHttp(credentialsCatalogUrl)
     // Let's do it for each redirection
     while (url) {
       new URL(url).openConnection().with { URLConnection conn ->
         if (conn instanceof HttpURLConnection) {
+          // A redirect that keeps the scheme is followed here by the JDK, which drops the Authorization header when the
+          // host or port changes; one that switches between http and https comes back as a Location, for the next loop turn
           conn.instanceFollowRedirects = true
           
           // Apply authentication if configured (optional)
-          applyAuthentication(conn)
+          applyAuthentication(conn, credentialsCatalogUrl)
         }
         url = conn.getHeaderField("Location")
         // No more Location, let's download
