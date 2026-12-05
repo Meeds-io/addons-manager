@@ -198,6 +198,8 @@ addon.bat list
 - For basic authentication, both username and password must be provided
 - For bearer authentication, the token must be provided
 - If authentication is configured but credentials are missing, the download will fail with an appropriate error message
+- The credentials are sent only to the host (and port) of the catalog in use: the remote catalog, or the one given with ```--catalog```. The archives named by the ```downloadUrl``` of the catalog entries (add-ons and add-ons manager; the entries of the remote catalog and those of ```local.json```), and the targets of redirects, get them only when they are on that host; on any other host the download is made without credentials. Keep the add-on archives on the catalog's host, or on a host that does not require authentication.
+- When the catalog is served over ```https```, the credentials are never sent over ```http```, whatever a ```downloadUrl``` or a redirect names. A redirect from ```http``` to ```https``` on the same host keeps them. A catalog served over ```http``` still gets them over ```http```, as configured: the add-ons manager warns about it when it downloads.
 
 ## BUILD (AND AUTOMATED TESTS)
 
