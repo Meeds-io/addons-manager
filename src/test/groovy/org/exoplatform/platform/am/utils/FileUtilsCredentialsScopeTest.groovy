@@ -325,6 +325,8 @@ class FileUtilsCredentialsScopeTest extends UnitTestsSpecification {
     "http://nexus.corp/catalog"      | "http://nexus.corp:8080/addon.zip"  | false
     "https://nexus.corp/catalog"     | "file:///tmp/addon.zip"             | false
     "http://nexus.corp/catalog"      | "ftp://nexus.corp/addon.zip"        | false
+    "file:///opt/am/catalog.json"    | "https://nexus.corp/addon.zip"      | false
+    "file://nexus.corp/catalog.json" | "https://nexus.corp/addon.zip"      | false
     null                             | "https://nexus.corp/addon.zip"      | false
     verb = allowed ? "reach" : "do not reach"
   }
