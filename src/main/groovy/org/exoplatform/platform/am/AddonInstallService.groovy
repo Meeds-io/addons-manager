@@ -99,7 +99,8 @@ public class AddonInstallService {
                  parameters.offline,
                  parameters.noCompat,
                  parameters.conflict,
-                 batchMode)
+                 batchMode,
+                 parameters.catalog ?: env.remoteCatalogUrl)
   }
 
   /**
@@ -110,6 +111,8 @@ public class AddonInstallService {
    * @param noCompat Bypass compatibility checks
    * @param conflict Conflict resolution mode
    * @param batchMode Non-interactive behavior
+   * @param catalogUrl The URL of the catalog the add-on comes from: the only host that receives the credentials set with
+   * {@code addonsmgr.auth.*} when its archive is downloaded
    */
   protected void installAddon(
       EnvironmentSettings env,
@@ -118,7 +121,8 @@ public class AddonInstallService {
       Boolean offline,
       Boolean noCompat,
       Conflict conflict,
-      Boolean batchMode) {
+      Boolean batchMode,
+      URL catalogUrl) {
     // Compatibility check
     if (!noCompat) {
       ADDON_SERVICE.validateCompatibility(addon, env.platform)
@@ -205,7 +209,7 @@ public class AddonInstallService {
           throw new UnknownErrorException("Failed to install : ${addon.id}:${addon.version} not found in local archives. Remove --offline to download it.")
         }
       } else {
-        downloadFile("Downloading add-on ${addon.id}:${addon.version} archive", addon.downloadUrl, ADDON_SERVICE.getAddonLocalArchive(env.archivesDirectory, addon))
+        downloadFile("Downloading add-on ${addon.id}:${addon.version} archive", addon.downloadUrl, ADDON_SERVICE.getAddonLocalArchive(env.archivesDirectory, addon), catalogUrl)
       }
     } else if (addon.downloadUrl.startsWith("file://")) {
       // Let's see if it is a relative path
