@@ -27,14 +27,14 @@
   </parent>
   <groupId>io.meeds.platform</groupId>
   <artifactId>addons-manager</artifactId>
-  <version>8.0.x-SNAPSHOT</version>
+  <version>8.0.0-20261221</version>
   <packaging>jar</packaging>
   <name>Meeds:: Platform - Add-ons Manager</name>
   <description>Command line utility to manage Platform add-ons</description>
   <scm>
     <connection>scm:git:git://github.com/exoplatform/addons-manager.git</connection>
     <developerConnection>scm:git:git@github.com:exoplatform/addons-manager.git</developerConnection>
-    <tag>HEAD</tag>
+    <tag>8.0.0-20261221</tag>
   </scm>
   <properties>
     <!-- **************************************** -->
